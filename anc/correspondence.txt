@@ -1,0 +1,10 @@
+Follow-up design recorded before scoring EasyCom, after the AVA analysis.
+This is an internal note without external registration. Myrograph has
+worked with EasyCom before. Use all Main clips with paired annotation
+files. At zero-based indices 0,20,... shared by the files, match a
+participant's face box to all head boxes, then reverse roles. Use valid
+positive-area boxes as supplied and unique participant IDs in each view.
+Evaluate queries with a same-ID reference. Score both rules at 0.50.
+Count correct IDs, wrong IDs and rejections. For queries with distractors
+also remove the true reference and count false accepts. Report by session.
+No activity selection, image inference or raw annotation redistribution.

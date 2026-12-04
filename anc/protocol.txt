@@ -1,0 +1,17 @@
+Internal protocol fixed before computing validation outcomes, 4 December 2026.
+No external preregistration. Retain all 33 AVA-ActiveSpeaker v1.0 validation
+sources. Report missing samples and failures. Take the earliest annotated
+instant with exactly one distinct SPEAKING_AUDIBLE entity per five-second
+clock bin. Decode the closest video presentation time (relative to the
+container start), preferring the earlier frame on ties. Exclude gaps over
+80 ms. Use the largest detected face by clipped area, with two detectors run
+independently at a width of 640 pixels. Primary detector YuNet (score 0.9,
+NMS 0.3), secondary OpenCV frontal Haar cascade (1.1, 5 neighbors).
+No detection is an abstention. Match at the sampled annotation instant.
+Compare containment and IoU at 0.5 with identical boxes. Report paired
+transitions, correct fraction of decoded samples, agreement among matches,
+per-video differences and the equal-video mean. Check the translation
+bound against the target. Stratify by number of annotated entities.
+As a diagnostic expand each selected detection about its center by 1.4
+on both axes, clip to the image and rescore IoU at 0.5. This is a frame
+geometry experiment. It does not validate word selection or human utility.

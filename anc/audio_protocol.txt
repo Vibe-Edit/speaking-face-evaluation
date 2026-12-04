@@ -1,0 +1,23 @@
+Internal follow-up design, after the AVA and EasyCom correspondence results
+and before scoring the following clips. No external registration.
+Choose the middle clip in sorted filename order (zero-based floor(n/2))
+in each of 12 EasyCom Main sessions. Use the midpoint frame (index 10)
+of each complete second. Require exactly one participant with a transcript
+activity interval covering this frame (one-based inclusive, all interval
+types), that participant present in both box sets and at least two jointly
+boxed IDs. Restrict reference sets to the shared IDs. Ignore the left
+participant banner for detection and model input. Compare the same two
+detectors and settings as AVA. Test both largest area and highest Light-ASD
+speaking logit on a fixed spatial crop over that second. Use the public
+AVA checkpoint, mixed video audio and a single one-second window. Match
+the selected detection to face and head references separately with both
+rules at 0.50. Report all directions and sessions, including null or
+contrary findings. The question is whether the AVA ordering replicates.
+As an identity control, rank the provided face boxes by the same model,
+compare the selected ID directly to the active ID and rescore the chosen
+box against heads. This control has access to the provided candidates.
+No tuning, no shared media, no individual predictions in the release.
+
+Exploratory addition during the first run, before reading its outcomes.
+Repeat the comparison with audio shifted forward by 30 seconds, wrapping
+within each clip. Check that aligned outcomes reproduce the first run.

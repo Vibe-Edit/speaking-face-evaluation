@@ -1,0 +1,37 @@
+Internal prospective check, recorded after the earlier studies and before
+scoring this sample. No public preregistration. No fitting to this sample.
+
+Population: the 120 AVA-ActiveSpeaker v1.0 training videos, excluding the
+three transcript sources. Sort the remaining video IDs by the hexadecimal
+SHA-256 digest of the case-sensitive UTF-8 ID alone. Use the first 40,
+chosen for a sample of comparable scale to the 33-video discovery study.
+Use every qualifying five-second bin under protocol.txt. Report missing
+decodes and never replace sources based on outcomes. These are new videos
+for this ranking comparison. We make no claim of model training exclusion
+or of no previous work with the training split.
+
+Primary prediction: on pooled sampled frames YuNet leads Haar by correct
+match fraction under detection containment at 0.50 and trails under IoU
+at 0.50. Count ties separately. Report both margins, paired source bootstrap
+ranges (20,000 draws, uniform video resampling with replacement, seed
+20261204, pool all frames of each drawn video), strict reversals per video
+and leave-one-video-out signs. Also report the shared-answer subset.
+
+Secondary prediction: scaling each chosen box about its center to compensate
+for typical size differences restores a YuNet lead under IoU at 0.50.
+Divide width and height by their respective median ratios to the target
+among correct containment links in the discovery sample. Clip after scaling.
+Freeze these divisors before testing. YuNet (0.6403751518243791,
+0.7540832410415534), Haar (0.7898138998682478, 0.6970044384385564).
+No target or reference box enters the transform on the new sample.
+
+Breadth check: add MTCNN (facenet-pytorch defaults), OpenCV ResNet-10 SSD
+(score at least 0.5, 300-square BGR input with mean 104,177,123), and
+InsightFace buffalo_l det_10g (640 square, score 0.5, NMS 0.4). Use the
+largest clipped detection after the same width-640 resize. Keep the original
+YuNet and Haar settings. Compare all ten pairs on identical samples under
+both original rules. Report the whole ranking, number of strict reversals,
+single vs multiple reference strata and paired transitions. Treat the
+additional comparisons as descriptive. The detectors have different
+defaults and their ten pairs share data. They cannot estimate prevalence
+across the population of face detectors. Keep individual observations local.

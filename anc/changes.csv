@@ -1,0 +1,17 @@
+proposals,changed,aligned,shifted,n
+haar,0,A,A,167
+haar,0,C,C,92
+haar,0,U,U,22
+haar,0,W,W,39
+haar,1,C,W,3
+haar,1,W,C,3
+provided,0,C,C,253
+provided,0,W,W,44
+provided,1,C,W,15
+provided,1,W,C,14
+yunet,0,A,A,47
+yunet,0,C,C,198
+yunet,0,W,W,71
+yunet,1,C,W,5
+yunet,1,W,C,4
+yunet,1,W,W,1
