@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "Please cite the manuscript if you use this analysis."
+title: "Box Matching Can Reverse Detector Rankings in Speaking-Face Evaluation"
+authors:
+  - family-names: Kohl
+    given-names: Everett
+    affiliation: Myrograph
+preferred-citation:
+  type: unpublished
+  title: "Box Matching Can Reverse Detector Rankings in Speaking-Face Evaluation"
+  authors:
+    - family-names: Kohl
+      given-names: Everett
+      affiliation: Myrograph
+  year: 2026

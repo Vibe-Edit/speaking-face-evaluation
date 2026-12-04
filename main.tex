@@ -1,0 +1,406 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,booktabs,xcolor}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Box Matching Can Reverse Detector Rankings in Speaking-Face Evaluation},pdfauthor={Everett Kohl}}
+\definecolor{ink}{HTML}{144D67}
+\definecolor{rust}{HTML}{A44421}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus 1pt minus 1pt}
+\setlength{\emergencystretch}{2em}
+\setlength{\abovedisplayskip}{6pt}
+\setlength{\belowdisplayskip}{6pt}
+\pagestyle{myheadings}
+\markright{\small Everett Kohl\qquad Box matching in speaking-face evaluation}
+\newcommand{\capline}[2]{\par{\small\textbf{#1.} #2\par}}
+\newcommand{\lead}[1]{\textbf{#1.}\enspace}
+\input{exhibits}
+\begin{document}
+\thispagestyle{plain}
+\begin{center}
+{\LARGE\bfseries Box Matching Can Reverse Detector Rankings\\[3pt] in Speaking-Face Evaluation\par}
+\vspace{4pt}
+{\large Everett Kohl}\\Myrograph
+\end{center}
+\begin{abstract}
+Which face detector finds the speaker more often? The answer can depend on how the evaluator matches detections to annotated tracks. In two AVA experiments, each pipeline chose its largest detected face. We held those choices fixed and changed only the matching rule. On 3,499 frames from 33 AVA-ActiveSpeaker videos, YuNet led a Haar cascade by 12.80 percentage points when the reference had to contain at least half the detection. Requiring intersection over union (IoU) of at least 0.50 put Haar ahead by 7.75 points. Most of the shift came from matches that the evaluator discarded. The reversal recurred as predicted on 3,997 frames from 40 further videos, although the 95\% video bootstrap interval for Haar's 1.15-point lead spanned zero. Among five detectors on this second sample, the winner changed from SCRFD to SSD. On EasyCom, YuNet led Haar under both rules, yet IoU discarded 47 of 268 correct choices in a control using supplied face boxes and known participant identities. We provide code and aggregate results to distinguish rejected links from links reassigned to another person.
+
+\end{abstract}
+
+\begin{center}\Overview\end{center}
+\capline{Figure 1}{Each pipeline chooses its largest face. Dots show the difference in the fraction of correct links under containment (filled) and IoU (open), both at 0.50. Crossing zero marks a reversal. EasyCom uses head boxes as references.}
+
+\section{When a correct link disappears}
+Imagine clicking a transcript word to see who spoke it. A detector draws a tight box around the speaker's face. The reference track includes more of the head. If the boxes are concentric squares with sides of 60 and 100 pixels, the reference contains the entire detection, yet their intersection over union (IoU) is only 0.36. An evaluator requiring IoU of at least one half discards the link.
+
+If one detector consistently draws tighter boxes, it can lose more links than its competitor. How many losses does it take to change the winner? We first count them on AVA, then use a second set of recordings to test whether the pattern repeats. EasyCom lets us check rejected links against participant IDs.
+
+\newpage
+\section{What the evaluator measures}
+AVA-ActiveSpeaker supplies automatically generated face tracks with human speaking labels~\cite{ava}. Systems such as Light-ASD estimate speaking activity on face tracks~\cite{light}. When a downstream system supplies its own boxes, a separate correspondence step is needed. For example, the Ego4D active speaker protocol uses a face IoU threshold of 0.5 when computing mean average precision~\cite{ego}. We isolate the linking step and count one choice per example. This differs from the AVA challenge's average precision on speaking activity and from diarization across time~\cite{avd}.
+
+\lead{Where the comparison enters}Face benchmarks distinguish thresholded matching from continuous overlap~\cite{fddb}. Annotation choices affect measured localization~\cite{trust}, and face detectors can learn to adjust their box extents~\cite{calibration}. TIDE separates localization from classification errors~\cite{tide}. HOTA evaluates tracking across localization thresholds~\cite{hota}. Rankings can depend on aggregation and reference choice~\cite{ranks}.
+
+Here the issue arises even when each pipeline picks just one box. As in selective classification~\cite{select}, a system can decline to answer. A second decision belongs to the evaluator. A box can fall short of the overlap threshold for every reference. We keep these two events separate and ask when that second decision changes the ordering.
+
+\subsection*{Four outcomes with one denominator}
+Each eligible AVA example has one annotated audible target at the reference instant. Given a detection $D$ and a reference box $R$, the two overlap scores are
+\[
+ B(D,R)=\frac{|D\cap R|}{|D|}\quad\text{(containment)},\qquad
+ J(D,R)=\frac{|D\cap R|}{|D\cup R|}\quad\text{(IoU)}.
+\]
+Myrograph used $B$ in the transcript study in Appendix A to allow a tight face crop inside a larger track box. COCO uses the same normalization for detections inside crowd regions~\cite{coco}. Here containment is a diagnostic outside official AVA scoring. IoU also asks how much of the reference the detection covers.
+
+The evaluator compares the detection to \emph{all} annotated faces, including listeners. It votes for the entity with the highest overlap if that overlap reaches the threshold. A frame has at most one vote. For words, votes accumulate across supporting frames. Ties favor the lexicographically largest entity ID within a frame and the lexicographically smallest ID among tied word totals. The audible label defines eligibility and the target. Neither pipeline sees that label when choosing a box.
+
+Let $C$ count matches to the target, $W$ matches to another entity, $U$ emitted predictions with no match, and $A$ cases with no prediction. For $N=C+W+U+A$, report
+\[
+ \underbrace{\frac{C}{N}}_{\text{correct match fraction}}
+ =\underbrace{\frac{N-A}{N}}_{\text{answer rate}}
+ \underbrace{\frac{C+W}{N-A}}_{\text{matched given an answer}}
+ \underbrace{\frac{C}{C+W}}_{\text{agreement given a match}}.
+\]
+Each factor requires a nonzero denominator. Rescoring fixed predictions leaves the answer rate unchanged. Because $J\le B$, a frame that fails containment also fails IoU at the same threshold. The winning entity can nevertheless change. Counting paired transitions distinguishes lost matches from changed identities. An unmatched prediction contributes zero to $C/N$. Its identity remains unresolved by this evaluator.
+
+\newpage
+\section{Discovery on the AVA validation split}
+Each pipeline chooses its largest detected face. This simple speaker cue lets us study matching without an audio model. We add audiovisual selection in Section 11.
+
+\lead{Sampling}We divided each of the 33 AVA-ActiveSpeaker v1.0 validation timelines into five-second bins anchored at zero. Each bin contributed its earliest annotation with exactly one audible entity, if any. We decoded the frame closest to that instant by presentation time relative to container start, preferring the earlier frame on ties and excluding gaps above 80 ms. All 3,499 selected instants decoded within tolerance. Sampling favors early eligible speech within each bin.
+
+\lead{Pipelines}We resized frames to 640 pixels wide, preserving aspect ratio up to rounding, and ran OpenCV YuNet~\cite{yunet} and the OpenCV default frontal Haar cascade~\cite{haar} separately. YuNet used score threshold 0.90 and nonmaximum suppression threshold 0.30. Haar used pyramid factor 1.1 and five minimum neighbors. Each pipeline clips boxes to the frame and selects the largest by floating-point area in normalized coordinates. Exact computed ties favor ascending coordinates. Equal pixel areas can differ after normalization. A pipeline abstains when it detects no face. Both rules use 0.50 unless specified.
+
+\lead{Analysis timing}Before scoring the validation videos, we recorded an internal protocol covering sampling, detectors, matchers, expansion, face-count strata and per-video reporting. It was not publicly preregistered. Detector ranking, resampling and omission checks were added after inspecting partial results. Results below use the complete split. The threshold sweep and alternative selector are exploratory.
+
+\begin{center}\small\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{llrrrrrr}
+\toprule
+Detector & Matcher & $C$ & $W$ & $U$ & $A$ & Agreement (\%) & $C/N$ (\%)\\
+\midrule
+\FrameRows
+\bottomrule
+\end{tabular}\end{center}
+\capline{Table 1}{Frame outcomes. Every row uses the same 3,499 sampled frames. Expansion scales each chosen box by 1.4 about its center on both axes and clips it to the image. Agreement excludes unmatched answers and abstentions.}
+
+\lead{Why the lead reverses}Let $L_d$ count correct matches that become unmatched for detector $d$, and let $S_d$ count wrong-to-correct switches minus correct-to-wrong switches. At a common threshold IoU cannot create a match where containment failed, so
+\[
+ C_{J,d}-C_{B,d}=-L_d+S_d.
+\]
+For YuNet, 1,348 correct links become unmatched. Three switches help and one hurts. For Haar, 626 correct links become unmatched. Two switches help and three hurt. Counting even switches between wrong identities, only five of 1,046 retained YuNet matches and five of 1,414 retained Haar matches change entity.
+
+YuNet starts 448 correct links ahead. Its excess loss is $1348-626=722$ and its relative gain from switches is three. The final margin is $448-722+3=-271$. Losses alone suffice.
+
+\newpage
+\section{Does one recording drive the discovery result?}
+\begin{center}\VideoPlot\end{center}
+\capline{Figure 2}{Each point is a validation video. Both axes show the YuNet minus Haar difference in $C/N$, in percentage points. Positive values favor YuNet. Filled circles mark opposite signs. In the lower right, containment favors YuNet and IoU favors Haar. Appendix B lists every paired difference.}
+
+\lead{Across videos}Containment favors YuNet and IoU favors Haar in 23 videos. Six favor YuNet under both rules, three favor Haar under both, and one ties under containment. Giving every video equal weight yields differences of 12.58 points under containment and $-8.14$ under IoU. Omitting each video in turn gives equal-weight ranges of 11.87 to 13.29 and $-9.22$ to $-7.48$ points, respectively.
+
+\lead{Resampling}Each of 20,000 replicates draws 33 video IDs with replacement, retains both detectors and all scoring rules together, and recomputes equal-video means. The central 95\% ranges are 8.96 to 16.15 points for containment and $-12.46$ to $-3.63$ for IoU. For the paired change (containment difference minus IoU difference), the mean is 20.72 points and the range is 16.94 to 24.34. These ranges describe reweightings of the observed videos. Selection of the comparison after seeing outcomes and possible dependence across recordings limit population inference.
+
+\lead{Losses and switches}IoU leaves 1,348 correct and 313 wrong YuNet matches unresolved. The corresponding Haar counts are 626 and 142. Among these lost correct links, even optimal translation (see below) cannot reach the threshold for 1,332 of 1,348 YuNet boxes and 496 of 626 Haar boxes. After expansion, 1,327 of those 1,332 YuNet boxes and 423 of those 496 Haar boxes match the target.
+
+\newpage
+\section{Can box size predict the ordering on new recordings?}
+Before scoring a second AVA sample, we recorded two predictions. YuNet would again lead Haar under containment and trail under IoU at 0.50. Adjusting box sizes using estimates from the discovery videos would restore a YuNet lead under IoU. Both predictions concern pooled counts.
+
+\textbf{Why adjust size?}\enspace For axis-aligned boxes, the largest intersection obtainable by translation is $I_* = \min(w_d,w_r)\min(h_d,h_r)$, where $w$ and $h$ denote width and height. Aligning centers attains both maxima. IoU can therefore reach 0.50 exactly when $3I_*\ge |D|+|R|$. A detection smaller than half the target area fails even under perfect containment. Passing this check still leaves competition from other faces.
+
+\lead{Fixing the adjustment}Among correct discovery containment links, the median ratios of detection width and height to reference width and height were 0.64 and 0.75 for YuNet, versus 0.79 and 0.70 for Haar. We divided each chosen box's width and height by the respective discovery medians, held its center fixed and clipped to the frame. The supplement gives the full precision constants. This transform uses no new reference labels. It can change aspect ratio. Its effect includes enlargement, so this test cannot isolate the benefit of fitting separate factors over using one common factor.
+
+\lead{Sample}We excluded the three transcript sources from the 120 AVA training videos. Sorting the remaining IDs by SHA-256, we took the first 40 to obtain a sample comparable in size to discovery. We fixed the manifest and analysis plan internally without external registration. These recordings are disjoint from discovery. Some may have appeared in model training or prior Myrograph work. We kept the sampling, decoding, detector settings and largest-face rule fixed.
+
+\begin{center}\small
+\begin{tabular}{lrrrr}
+\toprule
+Rule & YuNet correct & Haar correct & Margin & Resampling range\\
+\midrule
+\Predictions
+\bottomrule
+\end{tabular}\end{center}
+\capline{Table 2}{YuNet minus Haar in percentage points. Each of 20,000 draws samples 40 videos with replacement and pools their counts before division. The ranges contain the central 95\% of resampled margins. All thresholds are 0.50. Only the last row changes box dimensions.}
+
+\lead{Both predictions hold in the sample}All 3,997 samples decoded. YuNet starts 693 correct links ahead. Its excess loss of 740, offset by one net switch in its favor, puts Haar ahead by 46. The same reversal occurs in 22 videos. With the fixed size adjustment, YuNet leads under IoU in all 40 videos.
+
+\lead{A large shift can end in a close race}Omitting any one video leaves Haar ahead by 0.49 to 2.41 points under IoU. Reweighting many videos together can change the winner. Switching to IoU reduced YuNet's observed margin by 18.49 points. A post hoc check of the same 20,000 draws gave a central 95\% range of 15.39 to 21.51 points for this paired change. Only 69.37\% of draws reproduced both signs of the predicted reversal. The size of the shift is easier to establish than the final order.
+
+\newpage
+\section{How often does the order change among five detectors?}
+We added three detectors on the same 40 videos. MTCNN~\cite{mtcnn} used the defaults in facenet-pytorch. OpenCV's ResNet-10 SSD~\cite{ssd} used a 300-pixel square input. SCRFD-10GF~\cite{scrfd} used a 640-pixel square input. SSD and SCRFD used score threshold 0.50. All took the same width-640 frame before model-specific preprocessing. Their operating points differ. We compare these concrete pipelines without tuning their detection thresholds.
+
+\begin{center}\Ranking\end{center}
+\capline{Figure 3}{Correct matches as a percentage of all sampled follow-up frames. Rows on each side are ordered by that rule's score. Each crossing corresponds to one pair that changes order.}
+
+\begin{center}\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+& & \multicolumn{2}{c}{Containment} & \multicolumn{2}{c}{Change} & \multicolumn{2}{c}{IoU}\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Detector & $A$ & $C$ & $W$ & Lost $C$ & Net switches & $C$ & $W$\\
+\midrule
+\TransferRows
+\bottomrule
+\end{tabular}\end{center}
+\capline{Table 3}{Follow-up outcomes at 0.50. Subtract lost correct links and add net switches to recover each final correct count. The remaining frames after subtracting $A$, $C$ and $W$ under either rule are unmatched.}
+
+\lead{Five of ten pairs reverse}SCRFD has 331 more correct containment links than SSD. Under IoU, SCRFD loses 418 more correct links and gives up one more on switches. SSD wins by 88. MTCNN falls from second to fifth. Its ordering against SSD reverses within 32 of 40 videos.
+
+\lead{The original pair on shared frames}On the 2,406 frames where YuNet and Haar both answer, YuNet leads by 203 correct links under containment and trails by 260 under IoU. The fixed adjustment puts it ahead by 303. Restricting instead to all 1,410 frames with several annotated people also preserves the three signs, with margins of $+202$, $-30$ and $+223$.
+
+\textbf{How often do both winners persist?}\enspace In a post hoc check, SCRFD and SSD remained the respective sole winners in 18,686 of the 20,000 paired draws (93.43\%). Exactly five pairs reversed in 11,958 draws (59.79\%). These frequencies describe sensitivity to the video mix for five fixed pipelines. Appendix C lists every pair.
+
+\newpage
+\section{Does the ranking depend on the threshold?}
+We return to the 33 discovery videos to isolate two choices. This section varies the threshold. The next holds the number of matches fixed.
+
+A threshold of 0.50 has different meanings under the two overlap measures. Even an arbitrarily small detection can have containment one. A high IoU requires similar box sizes. The comparison at a common numerical threshold asks what happens when an evaluator substitutes one rule for the other. The rules can admit very different numbers of matches.
+
+\begin{center}\small
+\begin{tabular}{rrrrrrr}
+\toprule
+& \multicolumn{3}{c}{Containment} & \multicolumn{3}{c}{IoU}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Threshold & YuNet & Haar & Gap & YuNet & Haar & Gap\\
+\midrule
+\SweepRows
+\bottomrule
+\end{tabular}\end{center}
+\capline{Table 4}{Correct matches on all 3,499 validation samples. Gaps are YuNet minus Haar in percentage points of $C/N$. These threshold and subset checks are exploratory.}
+
+\begin{center}\RankCurve\end{center}
+\capline{Figure 4}{Pooled difference in correct match fraction at 740 equally spaced thresholds. The vertical line marks 0.50. The exact sweep below also resolves ties too narrow to see here.}
+
+\lead{Where the ordering changes}For each detector, retain the maximum overlap $m$ on frames where the maximizing entity is the target. Each such frame contributes one correct match for thresholds in $(0,m]$. Sorting these endpoints and removing tied contributions together gives the exact ranking over $(0,1]$ for the recorded scores.
+
+Containment favors YuNet throughout. Under IoU the lead passes from YuNet to Haar near 0.474, with two brief ties. Above the last correct match near 0.876, both counts are zero. Dropping each video in turn preserves a YuNet lead through 0.469 and a Haar lead throughout $[0.478,0.821]$. These boundaries describe the recorded scores. They offer no calibration guarantee on new material.
+
+\newpage
+\section{What if both pipelines must match equally often?}
+At IoU 0.50, Haar supplies 1,414 matches and YuNet supplies 1,046. Keep only Haar's 1,046 highest-IoU matches and it has 833 correct, against YuNet's 882. The other 368 Haar matches add 320 correct links. They turn a deficit of 49 into a lead of 271. Only the evaluator has the reference boxes needed to order answers this way. This comparison cannot serve as a rule for selecting predictions at deployment.
+
+\begin{center}\MarginPlot\end{center}
+\capline{Figure 5}{Difference in correct counts when each pipeline keeps its $k$ highest positive IoU matches. Positive values favor YuNet. The pipelines may retain different frames. The left panel enlarges the first 100 counts on both axes. Ties do not affect the margins.}
+
+\lead{All attainable counts}At a tied boundary, suppose $s$ places remain for $c$ correct and $w$ wrong answers. The tie contributes between $\max(0,s-w)$ and $\min(s,c)$ correct matches. We compare the smallest possible total for one pipeline to the largest for the other. The smaller number of positive overlaps across detectors limits $k$ to 2,245.
+
+Haar leads at counts 1 through 18. YuNet leads at every count from 70 through 2,245. Containment permits a tie at every count through 2,223 because many detections are fully contained. For example, keeping 699 answers (roughly one fifth of the sample) gives 594 correct for YuNet and 549 for Haar by IoU. By containment, 2,441 YuNet and 1,458 Haar boxes score one. Depending on tie order, correct counts range from 284 to 699 and 484 to 699. Uniform tie breaking gives expectations of 580.2 and 595.9.
+
+\subsection*{Two alternatives that retain the same frames}
+
+\lead{Hold answer availability fixed}Both detectors return a box on 2,197 frames. Restricting the comparison to these frames gives 1,779 correct YuNet matches versus 1,652 for Haar under containment, and 692 versus 1,092 under IoU. Different abstention rates alone cannot explain the reversal.
+
+\lead{Hold the matched sample fixed}On the 592 frames where both detections match under both rules, YuNet leads by just one correct match under both rules (501 versus 500 under containment, 502 versus 501 under IoU). This selected subset excludes every lost match and cannot establish correctness on the excluded frames.
+
+
+
+\newpage
+\section{What changes when faces compete?}
+\begin{center}\small
+\begin{tabular}{llrrrr}
+\toprule
+Faces & Detector & Frames & Containment & IoU & Expanded IoU\\
+\midrule
+\GroupRows
+\bottomrule
+\end{tabular}\end{center}
+\capline{Table 5}{Correct / wrong matches by number of distinct annotated entities in the sampled frame. Each frame has one annotated audible entity. Unmatched predictions and abstentions account for the difference between the frame count and each pair's sum.}
+
+\lead{One annotated face can make agreement trivial}When the discovery sample contains just one annotated entity in a frame, any match on that frame must be correct. In frames with several annotated entities, a match can instead identify a listener. Within this harder stratum, the YuNet minus Haar difference in $C/N$ is 7.30 points under containment and $-7.76$ under IoU. Under IoU, agreement among matched answers falls from 84.32\% overall to 48.75\% here for YuNet and from 81.54\% to 49.61\% for Haar. Reporting only pooled agreement conceals this difficulty.
+
+\lead{Changing the selector}We also chose the detection nearest the image center by Euclidean distance between centers in normalized coordinates. On the same 3,499 frames, containment gives YuNet 2,203 correct links and Haar 1,747. IoU gives 870 and 1,123. The reversal survives this change. Both selectors remain visual heuristics.
+
+\lead{Neither rule settles physical identity}Containment can accept a small crop almost anywhere inside a reference box. IoU penalizes differences in extent even when two boxes share a center. AVA generated the underlying tracks automatically and used human judgments for speaking activity~\cite{ava}. A reference box is therefore one localization convention. The reversal concerns the correct match fraction. It does not rank perceptual quality, recognition accuracy or usefulness to an editor.
+
+\lead{What expansion tests}The factor 1.4 approximately doubles unclipped area. It also changes overlaps with competing faces and clips boxes at image edges. Among previously unmatched IoU answers, expansion adds 1,339 correct and 309 wrong matches for YuNet and 539 correct and 112 wrong for Haar. These are gross additions before any losses among previously matched boxes. More matched answers can expose more wrong choices. Any padding tuned here would need separate evaluation.
+
+\newpage
+\section{Can a rejected link connect the same person?}
+AVA alone cannot tell us who is inside every unmatched detection. EasyCom~\cite{easy} offers a narrower test with a known counterpart. Its egocentric recordings include separate computer-generated face and head boxes. Human-assigned participant IDs refined with pose information let us check correspondence without inferring identity from overlap.
+
+\lead{Design}We recorded this follow-up design after the AVA analysis and before computing these counts. Myrograph had used EasyCom previously. Across all 323 Main clips in 12 sessions, we took every twentieth frame starting at zero (one sample per second), correcting the one-frame difference in file numbering. We kept positive-area boxes as supplied and required a unique box of each kind for the query ID. We compared each query to all valid, unambiguous IDs in the other file at that frame. Exact score ties favor the larger numeric ID. We repeated the comparison in the opposite direction on the same participant pairs. We used no speech filter.
+
+\begin{center}\small
+\begin{tabular}{llrrr}
+\toprule
+Query $\to$ reference & Rule & Same ID & Other ID & Unmatched\\
+\midrule
+Face $\to$ head & Containment & 41,268 & 0 & 18\\
+ & IoU & 29,714 & 0 & 11,572\\
+Head $\to$ face & Containment & 29,890 & 0 & 11,396\\
+ & IoU & 29,714 & 0 & 11,572\\
+\bottomrule
+\end{tabular}\end{center}
+\capline{Table 6}{EasyCom correspondence at 0.50. Each row uses the same 41,286 participant-frame pairs. Repeated observations within sessions are dependent.}
+
+\lead{Direction matters}Starting from a face, containment recovers 11,554 same-ID links that IoU rejects. The difference ranges from 18.5 to 60.3 percentage points across sessions. Starting from a head reduces the pooled difference to 176 links. The same-ID IoU is symmetric. Containment measures how much of the query lies inside the reference, so swapping the boxes changes its denominator.
+
+For positive intersection, let $b=B(D,R)$ and $r=B(R,D)$. Dividing union area by intersection area gives
+\[
+  J^{-1}=b^{-1}+r^{-1}-1.
+\]
+At full containment ($b=1$), IoU equals reverse containment. A tight crop can therefore pass the forward test with room to spare while failing both other tests. Reporting both directions distinguishes this case from poor overlap in both directions.
+
+\textbf{Could another person pass?}\enspace We removed the true reference wherever another ID remained. Neither rule accepted any distractor in 40,659 face queries or 40,489 head queries. The test offers little evidence about crowded scenes with overlapping people. It establishes that a rejected link can have a documented counterpart. We next test the detector ranking directly.
+
+\newpage
+\section{Does the reversal recur on EasyCom?}
+\lead{A transfer test}We recorded this follow-up design before scoring the clips. We took the middle clip by filename in each session, rounding toward the later clip. We sampled the midpoint frame of each second. Of 720 instants, 326 had exactly one active participant in the transcription and at least two people with both box types, including that participant. Activity includes annotated nonverbal events. We restricted both reference sets to those jointly boxed IDs and removed the participant banner. We reuse the sessions from the preceding correspondence test.
+
+\lead{Two selectors}We ran the same detectors at the same settings as on AVA. For each detector we compared its largest box with the box receiving the highest speaking logit from Light-ASD~\cite{light}. We used the AVA checkpoint on the mixed audio and each candidate's fixed crop over that second. We resampled to 25 grayscale frames of $112\times112$ pixels and used the middle output. This adaptation isolates selection without tracking. Both selectors abstain only when the detector returns no box.
+
+\begin{center}\small
+\begin{tabular}{llrrrrr}
+\toprule
+& & & \multicolumn{2}{c}{Face reference} & \multicolumn{2}{c}{Head reference}\\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Candidates & Selector & Answers & $B$ & IoU & $B$ & IoU\\
+\midrule
+YuNet & Largest & 279 & 168 & 168 & 168 & 135\\
+Haar & Largest & 159 & 82 & 81 & 85 & 76\\
+YuNet & Light-ASD & 279 & 203 & 203 & 203 & 165\\
+Haar & Light-ASD & 159 & 96 & 95 & 99 & 90\\
+\midrule
+Provided faces & Light-ASD & 326 & 268 & 268 & 268 & 221\\
+\bottomrule
+\end{tabular}\end{center}
+\capline{Table 7}{Correct matches on the same 326 EasyCom instants at 0.50. The last row uses the supplied face boxes as candidates. Their IDs allow a direct check of who was selected.}
+
+\lead{Losses recur without a pooled reversal}YuNet leads in every pooled detector comparison. With audiovisual selection and head references, its containment lead is 104. IoU drops 38 correct YuNet links and nine correct Haar links. No match switches between correct and wrong. The excess loss of 29 leaves a lead of 75. One session reverses in the AVA direction, ten favor YuNet under both rules and one ties under both.
+
+\lead{Coverage matters}YuNet's 165 correct head IoU matches exceed even the 159 answers Haar supplies. Restricting this comparison to the 143 instants when both answer narrows the lead to 101 versus 87. Camera, eligibility and reference conventions change together across datasets. Generated references may favor detectors with similar crops.
+
+\lead{Direct identity check}With supplied candidates, the selected ID equals the active ID 268 times. Against head boxes, containment preserves all 268 correct and 58 wrong choices. IoU leaves 47 correct and 14 wrong choices unmatched. Detector outputs lack these IDs.
+
+\lead{Timing control}Shifting audio forward by 30 seconds within each minute, with wraparound, changes 29 of 326 supplied-ID choices. Fifteen become wrong and 14 become correct, leaving a net loss of one. The selected detection changes ten times for YuNet and six for Haar. This exploratory control shows sensitivity to audio but little net benefit from synchrony here.
+
+\newpage
+\section{How to audit a comparison}
+The same mechanism produces three different margins. In discovery, YuNet loses 722 more correct links than Haar against an initial lead of 448. In the AVA follow-up, the excess loss is similar (740) but barely clears the larger lead (693). On EasyCom with audiovisual selection and head references, the excess loss of 29 falls short of the lead of 104. Counting rejected links explains why the ranking changes in some comparisons and survives in others.
+
+A separate choice concerns coverage. A common IoU threshold rewards clearing a fixed localization requirement. Equal match counts ask which set of a given size contains more correct links. In the discovery sample these questions favor different detectors over much of the observed range. The distinction matters when linking transcript words to speakers. In a retrospective check on 1,856 words, agreement among matched answers stays above 99\% under both rules even as IoU discards 681 correct links. One recording accounts for 623 losses. Appendix A describes this study and which results readers can reproduce.
+
+\subsection*{How many unresolved identities could change the conclusion?}
+In the discovery sample, suppose an identity audit accepts all IoU decisions on matched frames, leaves abstentions at zero and inspects every unmatched box. Write $x_Y$ and $x_H$ for the additional correct links it finds. The revised YuNet minus Haar margin in counts would be
+\[
+   (882+x_Y)-(1153+x_H)=-271+x_Y-x_H.
+\]
+A tie requires 271 more recovered links for YuNet than for Haar. If the audit recovers none for Haar, 272 of the 1,694 unresolved YuNet answers (16.1\%) suffice for a strict reversal. If it recovers 400 for Haar, YuNet needs 672. The observed IoU counts alone allow margins from $-1323$ to $1423$, obtained by crediting all unmatched answers on just one side. These are arithmetic bounds without assumptions linking the two predictions on a frame.
+
+If the audit revisits accepted matches, add the net corrections to those decisions.
+
+\lead{Scope}All speaker comparisons require one annotated target. Off-screen speech, simultaneous targets and missing labels remain open problems. The paired design holds each pipeline's operating point fixed. Different detectors, crops or recording conditions may change the margin. The frame studies do not estimate accuracy on unseen transcript words.
+
+\lead{Find the source of a reversal}Start with the original margin in correct counts. Subtract excess losses and add the relative gain from switches. For changes that can also create matches, include the difference in previously unmatched answers that become correct. When losses dominate, check both directions of containment and the translation bound.
+
+\lead{Choose the question first}For crop localization, agreement in extent is part of success and an IoU rejection may be appropriate. For linking a transcript to a person, the crop can be useful even when its extent differs. If participant IDs are available, check correspondence against them directly. Otherwise leave unmatched identity unresolved.
+
+\lead{Preserve the denominator}Publish $C,W,U,A$ on a fixed eligible set, with the box convention, threshold and time tolerances. Show the paired transitions under a second plausible rule and separate frames with competing faces. If the ranking changes, report both results. A useful next test would sample disputed and undisputed links on new programs, blind reviewers to the matcher, and ask separately whether the track follows the speaker and whether the crop is usable.
+
+\newpage
+\section*{Appendix A. A retrospective test on transcript words}
+\lead{Sample}We used the three AVA training videos in an earlier Myrograph transfer study with cached word, track and speaking scores. Of 8,789 recognized intervals, 2,269 have an annotated frame within two ticks of the rounded word midpoint on a 25 Hz grid. Only annotations at or after 900 seconds enter the lookup, following the archived protocol. Exactly one distinct entity is labeled \texttt{SPEAKING\_AUDIBLE} for 1,856 intervals. These form the denominator throughout this section. The selector also answers on 77 of 401 intervals with no such entity and nine of 12 with several. Neither group has a unique annotated target. Transcript errors, omitted words and names are outside the evaluation.
+
+\lead{Selection}The archive combines AssemblyAI word intervals, IdentityPro face tracks and Light-ASD evidence. Within each word, the selector keeps stored scores of at least 0.88 and ranks tracks by maximum, then mean, then number of retained rows. A final tie favors the smallest track ID. No surviving track means abstention. The winner's support is the set of distinct frames with retained rows. The next page gives the timing and score conventions. The reference labels had been inspected during earlier development. These videos may also overlap model training data.
+
+\lead{Matching}At each supporting frame the scorer finds the nearest detection on the winning track within two ticks, then the nearest annotation within two ticks of that detection. Each lookup prefers the earlier frame on ties. It compares boxes there and judges the winning entity against the midpoint target. Exact lookup below sets both radii to zero while keeping midpoint eligibility fixed.
+
+\begin{center}\small
+\begin{tabular}{lrrrrrr}
+\toprule
+Rule & $C$ & $W$ & $U$ & $A$ & Agreement (\%) & $C/N$ (\%)\\
+\midrule
+Containment 0.50 & 1,485 & 3 & 0 & 368 & 99.80 & 80.01\\
+IoU 0.30 & 1,484 & 4 & 0 & 368 & 99.73 & 79.96\\
+IoU 0.50 & 804 & 3 & 681 & 368 & 99.63 & 43.32\\
+IoU 0.70 & 12 & 1 & 1,475 & 368 & 92.31 & 0.65\\
+IoU 0.50, exact lookup & 803 & 3 & 682 & 368 & 99.63 & 43.27\\
+IoU 0.50, expanded boxes & 1,472 & 4 & 12 & 368 & 99.73 & 79.31\\
+\bottomrule
+\end{tabular}\end{center}
+\capline{Table 8}{Word outcomes. Expansion changes box dimensions after selection. All other rows use identical boxes. Exact containment gives the same totals as the first row.}
+
+At 0.50, all 681 lost matches move from $C$ to $U$. The same three links remain wrong. Conditional agreement falls by 0.17 percentage points, yet $C/N$ falls by 36.69 points. One video contributes 623 losses. Omitting it reduces the gap to 6.96 points (Table 9).
+
+For 668 lost words, every compared detection paired with the target is smaller than half the target area. The remaining 13 have at least one geometrically feasible pair. To test the role of size, we multiplied both side lengths by 1.4 about the box center, clipped to the image and repeated IoU matching. This nearly doubles unclipped area. Of the 681 losses, 668 now match correctly, one matches a different entity and 12 remain unmatched. Of the recovered links, 655 were size-limited and 13 were feasible by translation.
+
+\newpage
+\section*{Word-level controls and timing}
+\begin{center}\small
+\begin{tabular}{lrrrrrr}
+\toprule
+AVA video ID & Recognized & Nearby & Eligible & Answers & $C$ by $B$ & $C$ by $J$\\
+\midrule
+\texttt{5BDj0ow5hnA} & 278 & 26 & 21 & 15 & 15 & 15\\
+\texttt{9bK05eBt1GM} & 4,632 & 1,030 & 812 & 602 & 599 & 541\\
+\texttt{U6m3kNFjdTs} & 3,879 & 1,213 & 1,023 & 871 & 871 & 248\\
+\bottomrule
+\end{tabular}\end{center}
+\capline{Table 9}{Training videos at threshold 0.50. Nearby counts words with a midpoint annotation within two ticks. All three wrong matches occur in the second video.}
+
+\lead{Timing and ranking}For a recognized interval $[s,e)$ in microseconds, include frame indices from $\lfloor25s/10^6\rfloor$ through $\lfloor25(e-1)/10^6\rfloor$. Round annotation times and word midpoints to the 25 Hz grid with ties to even. Scores are discrete pipeline outputs. The retained values, 0.88 and 0.95, encode relative top-speaker decisions. Stored rows include utterance-consensus copies. The original ranking counts rows when computing the mean and breaking ties. Voting uses distinct frames only. Thus evidence used to score a frame may extend beyond the word even though the selection window has no added margin.
+
+\lead{Support}Requiring at least two supporting frames removes 20 answers, including 19 correct containment matches and one wrong match. Requiring five keeps 1,011 answers, of which 1,010 are correct under containment and 583 under IoU. The resulting correct fractions over all 1,856 words are 54.42\% and 31.41\%. Higher agreement among retained matches can accompany a large drop in the fraction verified correct.
+
+\lead{Competing faces}At 1,556 word midpoints only one entity is annotated. Those words account for 567 of 681 lost links. At the other 300 midpoints, the track selector produces 205 correct containment matches, one wrong match and 94 abstentions. IoU retains 91 correct matches and the same wrong match.
+
+\lead{A prominence control}Select the largest archived face at the nearest populated detection frame within two ticks of the midpoint, breaking area ties by ascending track ID. Score that single box with the same reference lookup. On the 300 multiple-entity words this gives 226 correct containment matches, 73 wrong and one unmatched. Over all 1,856 words it gives 1,770 correct, 73 wrong and 13 unmatched. On the 1,488 words where both methods answer, it gives 1,458 correct, 27 wrong and three unmatched. The track selector has more opportunities to match because it votes across frames. This control measures how often face prominence suffices. The comparison cannot isolate the value of audio.
+
+\lead{Reproducibility boundary}We checked the counts internally by reconstructing votes from dimensionless box ratios and overlaps. The public supplement provides grouped counts by video, outcome and diagnostic condition. Readers can recompute the word summaries from those counts. They cannot independently check the original track selection or individual votes. We keep all per-word records, predictions, transcripts and source media private.
+
+\newpage
+\section*{Appendix B. Paired validation results}
+\begin{center}\small
+\begin{tabular}{lrrrr}
+\toprule
+AVA video ID & Frames & Containment & IoU & Expanded IoU\\
+\midrule
+\VideoRows
+\bottomrule
+\end{tabular}\end{center}
+\capline{Table 10}{Difference in correct match fraction, YuNet minus Haar, in percentage points. Positive entries favor YuNet. The pooled comparison weights videos by their sampled frame counts. The resampling analysis draws videos uniformly with replacement.}
+\newpage
+\section*{Appendix C. All ten follow-up comparisons}
+\begin{center}\small
+\begin{tabular}{lrrrrr}
+\toprule
+Pair & $B$ margin & IoU margin & Reversed & Tied & Stable omissions\\
+\midrule
+\PairRows
+\bottomrule
+\end{tabular}\end{center}
+\capline{Table 11}{Margins count correct links for the first pipeline minus those for the second, pooled over the 40 follow-up videos. Opposite signs indicate a pooled reversal.}
+
+We added the last three columns as exploratory checks during the follow-up run. \emph{Reversed} counts videos with opposite strict signs in either direction. \emph{Tied} counts videos with a tie under at least one rule. Both rules favor the same pipeline in the remaining videos. \emph{Stable omissions} counts the single-video deletions that preserve both original strict pooled signs.
+
+\section*{Data, code and disclosure}\small
+The supplement includes protocols, grouped counts, tests and code. The discovery experiment can be repeated from the \href{https://github.com/cvdfoundation/ava-dataset}{CVDF AVA distribution}, the OpenCV YuNet checkpoint and the Haar cascade distributed with OpenCV. Three passes over the discovery set reproduced every original per-video count. The last added timing and size diagnostics and the alternative selector. Individual observations stay local. The supplement includes equal-count bounds. Recomputing individual overlaps requires rerunning detection. In discovery the median absolute decode offset was zero and the maximum was 21 ms. The three AVA samples use disjoint video IDs. The additional detector weights must be obtained separately under their providers' terms. InsightFace restricts its supplied weights to noncommercial research.
+
+The EasyCom analyses use the \href{https://github.com/facebookresearch/EasyComDataset}{EasyCom Main annotations} from Donley et al. under \href{https://creativecommons.org/licenses/by-nc/4.0/}{CC BY-NC 4.0}. We provide session counts and code. The supplement records the source and model revisions. Repeating audiovisual inference reproduced all aligned counts.
+
+The derived measurements use \href{https://sites.research.google/gr/ava/download/}{AVA-ActiveSpeaker v1.0 annotations} from Google under \href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}. We sampled labeled instants, compared boxes and aggregated outcomes. The original recordings are distributed separately by their providers.
+
+Myrograph, the author's affiliation, supplied the archived word predictions. OpenAI Codex assisted with experimental design, implementation, analysis, manuscript preparation and automated review.
+\newpage
+\begin{thebibliography}{10}
+\raggedright\small\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+\bibitem{ego} K. Grauman et al. \href{https://www.cs.utexas.edu/~grauman/papers/ego4d-supp-cvpr2022.pdf}{Ego4D: Around the World in 3,000 Hours of Egocentric Video}. CVPR, 2022, supplementary material on active speaker evaluation.
+\bibitem{easy} J. Donley et al. \href{https://arxiv.org/abs/2107.04174}{EasyCom: An Augmented Reality Dataset to Support Algorithms for Easy Communication in Noisy Environments}. arXiv:2107.04174, 2021.
+\bibitem{ranks} L. Maier-Hein et al. \href{https://doi.org/10.1038/s41467-018-07619-7}{Why rankings of biomedical image analysis competitions should be interpreted with care}. Nature Communications 9, 5217, 2018.
+\bibitem{coco} COCO Consortium. \href{https://github.com/cocodataset/cocoapi/blob/master/PythonAPI/pycocotools/mask.py}{COCO evaluation API, overlap definition for crowd regions}.
+\bibitem{hota} J. Luiten et al. \href{https://arxiv.org/abs/2009.07736}{HOTA: A Higher Order Metric for Evaluating Multi-Object Tracking}. International Journal of Computer Vision 129, 548--578, 2021.
+\bibitem{mtcnn} K. Zhang, Z. Zhang, Z. Li and Y. Qiao. \href{https://arxiv.org/abs/1604.02878}{Joint Face Detection and Alignment Using Multitask Cascaded Convolutional Networks}. IEEE Signal Processing Letters 23, 1499--1503, 2016.
+\bibitem{ssd} OpenCV. \href{https://github.com/opencv/opencv/blob/4.13.0/samples/dnn/face_detector/how_to_train_face_detector.txt}{Training the ResNet-10 SSD face detector}. OpenCV 4.13.0.
+\bibitem{scrfd} J. Guo, J. Deng, A. Lattas and S. Zafeiriou. \href{https://arxiv.org/abs/2105.04714}{Sample and Computation Redistribution for Efficient Face Detection}. arXiv:2105.04714, 2021.
+\bibitem{ava} J. Roth et al. \href{https://arxiv.org/abs/1901.01342}{AVA-ActiveSpeaker: An Audio-Visual Dataset for Active Speaker Detection}. arXiv:1901.01342, 2019.
+\bibitem{light} J. Liao, H. Duan, K. Feng, W. Zhao, Y. Yang and L. Chen. \href{https://openaccess.thecvf.com/content/CVPR2023/html/Liao_A_Light_Weight_Model_for_Active_Speaker_Detection_CVPR_2023_paper.html}{A Light Weight Model for Active Speaker Detection}. CVPR, 2023.
+\bibitem{avd} E. Z. Xu, Z. Song, S. Tsutsui, C. Feng, M. Ye and M. Z. Shou. \href{https://arxiv.org/abs/2111.14448}{AVA-AVD: Audio-Visual Speaker Diarization in the Wild}. arXiv:2111.14448, revised 2022.
+\bibitem{fddb} V. Jain and E. Learned-Miller. \href{https://people.cs.umass.edu/~elm/papers/fddb.pdf}{FDDB: A Benchmark for Face Detection in Unconstrained Settings}. University of Massachusetts Amherst, Technical Report UM-CS-2010-009, 2010.
+\bibitem{trust} J. Murrugarra-Llerena, L. N. Kirsten and C. R. Jung. \href{https://openaccess.thecvf.com/content/CVPR2022W/VDU/papers/Murrugarra-Llerena_Can_We_Trust_Bounding_Box_Annotations_for_Object_Detection_CVPRW_2022_paper.pdf}{Can We Trust Bounding Box Annotations for Object Detection?} CVPR Workshops, 2022.
+\bibitem{calibration} S. Luo, X. Li and X. Zhang. \href{https://arxiv.org/abs/2110.03892}{Bounding-box deep calibration for high performance face detection}. arXiv:2110.03892, revised 2022.
+\bibitem{tide} D. Bolya, S. Foley, J. Hays and J. Hoffman. \href{https://arxiv.org/abs/2008.08115}{TIDE: A General Toolbox for Identifying Object Detection Errors}. ECCV, 2020.
+\bibitem{select} Y. Geifman and R. El-Yaniv. \href{https://arxiv.org/abs/1705.08500}{Selective Classification for Deep Neural Networks}. NeurIPS, 2017.
+\bibitem{yunet} W. Wu, H. Peng and S. Yu. \href{https://doi.org/10.1007/s11633-023-1423-y}{YuNet: A Tiny Millisecond-level Face Detector}. Machine Intelligence Research 20, 656--665, 2023.
+\bibitem{haar} P. Viola and M. Jones. \href{https://doi.org/10.1109/CVPR.2001.990517}{Rapid Object Detection Using a Boosted Cascade of Simple Features}. CVPR, 2001.
+\end{thebibliography}
+\end{document}
